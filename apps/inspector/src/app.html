@@ -22,6 +22,11 @@
 		</style>
 		<script>
 			try {
+				var b = '%sveltekit.assets%', p = location.pathname;
+				if (p.indexOf(b + '/') === 0 && p.length > b.length + 1) {
+					var sub = p.slice(b.length).replace(/\/+$/, '') || '/';
+					history.replaceState(null, '', b + '/' + (location.hash || '#' + sub + location.search));
+				}
 				var s = localStorage, o = s.getItem('durable-theme'), t = s.getItem('theme');
 				if (o !== null) {
 					s.removeItem('durable-theme');
