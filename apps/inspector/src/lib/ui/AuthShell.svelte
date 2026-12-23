@@ -7,19 +7,20 @@
 	import ThemeToggle from './ThemeToggle.svelte';
 
 	let { children }: { children: Snippet } = $props();
+	const LANDING_URL = ((import.meta.env.VITE_LANDING_URL as string | undefined) ?? '/').trim() || '/';
 </script>
 
 <div class="auth">
 	<header class="auth-head">
-		<a class="auth-brand" href="#/sign-in"><AppIcon size={28} /><span>Durable Runner</span></a>
+		<a class="auth-brand" href={LANDING_URL} data-sveltekit-reload><AppIcon size={28} /><span>Durable Runner</span></a>
 		<ThemeToggle />
 	</header>
 	<main id="main" tabindex="-1" class="auth-main">
 		{@render children()}
 	</main>
 	<footer class="auth-foot">
+		<a href={LANDING_URL} data-sveltekit-reload>Home</a>
 		<a href="https://docs.durable-runner.404human.dev/" target="_blank" rel="noopener noreferrer"><Icon name="book" size={14} />Docs<span class="sr"> (opens in a new tab)</span></a>
-		<a href="https://durable-runner.404human.dev/" target="_blank" rel="noopener noreferrer">About Durable Runner<span class="sr"> (opens in a new tab)</span></a>
 	</footer>
 </div>
 

@@ -98,6 +98,11 @@ struct Args {
     /// Static dashboard UI directory, served at /app (optional).
     #[arg(long)]
     ui_dir: Option<PathBuf>,
+    /// Static landing site directory, served at / as fallback (optional).
+    /// Lets the landing site and /app dashboard act as one unified origin
+    /// (shared theme storage and same-origin session detection).
+    #[arg(long)]
+    landing_dir: Option<PathBuf>,
     /// Directory that holds backups. `POST /admin/backup {"name": N}`
     /// writes only to `<backup-root>/N`; without this flag backups are
     /// disabled. Created at startup if missing.
@@ -7825,6 +7830,51 @@ fn ui_csp(ui: &Path) -> String {
     )
 }
 
+/// Mount an optional static landing site at `/` as the fallback service
+/// after all API and `/app` routes, applying its `_headers` CSP (when
+/// present) and standard hardening headers.
+fn attach_landing(router: Router, landing: &Path) -> Router {
+    let csp = landing_csp(landing);
+    let fallback = Router::new()
+        .fallback_service(
+            tower_http::services::ServeDir::new(landing).append_index_html_on_directories(true),
+        )
+        .layer(axum::middleware::map_response(move |mut res: Response| {
+            let csp = csp.clone();
+            async move {
+                let h = res.headers_mut();
+                if let Some(val) = csp {
+                    h.insert(header::CONTENT_SECURITY_POLICY, val);
+                }
+                h.insert(
+                    header::X_CONTENT_TYPE_OPTIONS,
+                    header::HeaderValue::from_static("nosniff"),
+                );
+                h.insert(
+                    header::REFERRER_POLICY,
+                    header::HeaderValue::from_static("strict-origin-when-cross-origin"),
+                );
+                h.insert(
+                    header::X_FRAME_OPTIONS,
+                    header::HeaderValue::from_static("DENY"),
+                );
+                res
+            }
+        }));
+    router.fallback_service(fallback)
+}
+
+fn landing_csp(landing: &Path) -> Option<header::HeaderValue> {
+    let text = std::fs::read_to_string(landing.join("_headers")).ok()?;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if let Some(val) = trimmed.strip_prefix("Content-Security-Policy:") {
+            return header::HeaderValue::from_str(val.trim()).ok();
+        }
+    }
+    None
+}
+
 /// `/inspector` and every tail under it answer 308 to the same tail under
 /// `/app`, query string preserved — `/inspector/x?y=1` -> `/app/x?y=1`,
 /// `/inspector` -> `/app`. Nothing else under /inspector is served.
@@ -8208,7 +8258,10 @@ async fn main() -> Result<()> {
         // S3-7 retention: bounded sweep on a bounded tick.
         spawn_purge(app.clone());
     }
-    let router = router(app.clone(), args.ui_dir.as_deref());
+    let mut router = router(app.clone(), args.ui_dir.as_deref());
+    if let Some(landing) = args.landing_dir.as_deref() {
+        router = attach_landing(router, landing);
+    }
     let listener = tokio::net::TcpListener::bind(&args.listen)
         .await
         .with_context(|| format!("bind {}", args.listen))?;

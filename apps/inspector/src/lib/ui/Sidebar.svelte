@@ -33,6 +33,7 @@
 	};
 	const DOCS = 'https://docs.durable-runner.404human.dev/inspector/';
 	const docs = $derived(foot ? 'https://docs.durable-runner.404human.dev/' : DOCS);
+	const LANDING_URL = ((import.meta.env.VITE_LANDING_URL as string | undefined) ?? '/').trim() || '/';
 
 	let open = $state(false);
 	let menuButton: HTMLButtonElement | undefined = $state();
@@ -80,6 +81,7 @@
 		</nav>
 		<div class="foot">
 			{#if foot}
+				<a class="docs" href={LANDING_URL} data-sveltekit-reload><Icon name="arrow-left" size={16} />Home</a>
 				<a class="docs" href={docs} target="_blank" rel="noopener noreferrer"><Icon name="book" size={16} />Docs<Icon name="arrow-up-right" size={13} /><span class="sr">(opens in a new tab)</span></a>
 				{@render foot()}
 			{:else}
